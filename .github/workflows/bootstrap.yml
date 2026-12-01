@@ -17,6 +17,7 @@ jobs:
   # Primeiro, para falhar antes de criar recursos pagos
   build-test:
     uses: ./.github/workflows/_build-test.yml
+    secrets: inherit
 
   # O RDS usa a VPC, as subnets privadas e o SG dos nodes criados pelo repo MANAGEMENT, e a política
   # da tabela DynamoDB vai para o usuário IAM do Execução e Produção, também criado por ele

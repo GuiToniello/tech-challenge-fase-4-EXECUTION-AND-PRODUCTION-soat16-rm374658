@@ -352,7 +352,7 @@ Crie uma vez, em `us-east-1`, o repositório privado `techchallenge-oficina-exec
 
 ## 6. Fluxo de Deploy (CI/CD)
 
-O CI/CD usa GitHub Actions, no mesmo padrão do MANAGEMENT, do OS-SERVICE e do BILLING. Os detalhes estão em [.github/workflows/README.md](./.github/workflows/README.md).
+O CI/CD usa GitHub Actions, no mesmo padrão do MANAGEMENT, do OS-SERVICE e do BILLING. Os detalhes estão em [.github/workflows/README.md](./.github/workflows/README.md). A cobertura e a análise de qualidade ficam no [SonarQube Cloud](https://sonarcloud.io/project/overview?id=GuiToniello_tech-challenge-fase-4-EXECUTION-AND-PRODUCTION-soat16-rm374658), atualizadas pelo `build-test` em cada PR e push na `main`.
 
 - **Bootstrap** (manual): testes → RDS, tabela DynamoDB e política IAM (`DB/infra`) → build e push da imagem → `kubectl apply` com restart.
 - **Deploy**:

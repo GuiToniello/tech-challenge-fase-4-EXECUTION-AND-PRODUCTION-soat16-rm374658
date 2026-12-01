@@ -9,18 +9,51 @@ permissions:
 jobs:
   build-test:
     runs-on: ubuntu-latest
+    # Sem o secret SONAR_TOKEN (ou em PR de fork), os passos do Sonar sao pulados e o build e os testes rodam igual.
+    # Os passos do Sonar tem continue-on-error: uma falha do Sonar nao bloqueia o PR, o Deploy nem o Bootstrap
+    env:
+      SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # historico completo: o SonarQube Cloud usa o blame para achar o codigo novo
 
       - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: "10.0.x"
 
+      - name: Install SonarScanner
+        if: env.SONAR_TOKEN != ''
+        continue-on-error: true
+        run: dotnet tool install --global dotnet-sonarscanner
+
       - name: Restore
         run: dotnet restore "server/TechChallenge.Oficina.Execution.slnx"
+
+      # begin, build, test e end rodam na raiz do repositorio, onde ficam o .sonarqube/ e o TestResults/
+      - name: SonarScanner begin
+        if: env.SONAR_TOKEN != ''
+        continue-on-error: true
+        run: |
+          dotnet sonarscanner begin \
+            /k:"GuiToniello_tech-challenge-fase-4-EXECUTION-AND-PRODUCTION-soat16-rm374658" \
+            /o:"guitoniello" \
+            /d:sonar.token="$SONAR_TOKEN" \
+            /d:sonar.cs.opencover.reportsPaths="**/coverage.opencover.xml" \
+            /d:sonar.dotnet.excludeTestProjects=true \
+            /d:sonar.exclusions="**/Migrations/**,**/TestResults/**"
 
       - name: Build
         run: dotnet build "server/TechChallenge.Oficina.Execution.slnx" -c Release --no-restore
 
+      # Cobertura sempre (coverlet): um TestResults/<guid>/coverage.opencover.xml por projeto de teste
       - name: Test
-        run: dotnet test "server/TechChallenge.Oficina.Execution.slnx" -c Release --no-build
+        run: |
+          dotnet test "server/TechChallenge.Oficina.Execution.slnx" -c Release --no-build \
+            --collect:"XPlat Code Coverage" --results-directory TestResults \
+            -- DataCollectionRunSettings.DataCollectors.DataCollector.Configuration.Format=opencover
+
+      - name: SonarScanner end
+        if: env.SONAR_TOKEN != ''
+        continue-on-error: true
+        run: dotnet sonarscanner end /d:sonar.token="$SONAR_TOKEN"
