@@ -5,8 +5,8 @@ locals {
     ManagedBy   = "terraform"
   }
 
-  # Prefixo dos recursos deste repo (RDS, subnet group, SG e tabela DynamoDB do Execucao e Producao),
-  # para nao colidir com os do DB/infra dos repos MANAGEMENT, OS-SERVICE e BILLING. As buscas da rede
-  # continuam por var.project_name.
+  # Prefixo dos recursos deste repo (hoje so a tabela DynamoDB do Execucao e Producao), para nao
+  # colidir com os do DB/infra dos repos MANAGEMENT, OS-SERVICE e BILLING. O banco PostgreSQL fica na
+  # instancia RDS unica da MANAGEMENT (ADR-030).
   name_prefix = "${var.project_name}-execution"
 }

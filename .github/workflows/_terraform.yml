@@ -4,7 +4,7 @@ on:
   workflow_call:
     inputs:
       working-directory:
-        description: "Pasta do Terraform (hoje só DB/infra: o RDS do Execução e Produção, a tabela DynamoDB do histórico da produção e a política IAM dela)"
+        description: "Pasta do Terraform (hoje só DB/infra: a tabela DynamoDB do histórico da produção do Execução e Produção e a política IAM dela; o banco fica na instância RDS da MANAGEMENT)"
         required: true
         type: string
       command:
@@ -62,12 +62,8 @@ jobs:
       # Plan especulativo (PR): não grava state, então roda sem lock
       - name: Terraform Plan
         if: inputs.command == 'plan'
-        env:
-          TF_VAR_rds_password: ${{ secrets.RDS_PASSWORD }}
         run: terraform plan -input=false -lock=false
 
       - name: Terraform ${{ inputs.command }}
         if: inputs.command == 'apply' || inputs.command == 'destroy'
-        env:
-          TF_VAR_rds_password: ${{ secrets.RDS_PASSWORD }}
         run: terraform ${{ inputs.command }} -auto-approve -input=false -lock-timeout=15m

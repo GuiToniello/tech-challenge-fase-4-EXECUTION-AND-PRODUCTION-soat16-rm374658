@@ -1,17 +1,17 @@
 name: Destroy
-# Destrutivo: exige confirmação por input e aprovação no Environment "destroy". Os dados do RDS do Execução e Produção
-# e o histórico da produção na tabela DynamoDB são perdidos.
-# Rode antes do Destroy do repo MANAGEMENT: o RDS daqui usa as subnets privadas e o SG dos nodes criados por ele,
-# o DB/infra encontra a VPC pelo cluster EKS, e a política da tabela DynamoDB está no usuário IAM do Execução e
-# Produção criado por ele.
+# Destrutivo: exige confirmação por input e aprovação no Environment "destroy". O histórico da produção na tabela
+# DynamoDB é perdido. O banco oficina_execution (a fila e as datas de cada OS) não é apagado: ele fica na instância
+# RDS única da MANAGEMENT (ADR-030) até o Destroy dela.
+# Rode antes do Destroy do repo MANAGEMENT: o DB/infra lê o usuário IAM do Execução e Produção criado por ele,
+# e a política da tabela DynamoDB está nesse usuário.
 # Ordem entre os repos: LAMBDA, este, OS-SERVICE e BILLING (em qualquer ordem) → MANAGEMENT.
-# Ordem: namespace execution no EKS (se o cluster existir) → RDS, tabela DynamoDB e política IAM (DB/infra).
+# Ordem: namespace execution no EKS (se o cluster existir) → tabela DynamoDB e política IAM (DB/infra).
 
 on:
   workflow_dispatch:
     inputs:
       confirm:
-        description: 'Digite "destroy" para confirmar a remoção do namespace execution no EKS, do RDS e da tabela DynamoDB do Execução e Produção'
+        description: 'Digite "destroy" para confirmar a remoção do namespace execution no EKS e da tabela DynamoDB do Execução e Produção'
         required: true
         type: string
 
@@ -35,7 +35,7 @@ jobs:
     steps:
       - run: echo "Destroy aprovado"
 
-  # Tira a API do ar antes do RDS. Sem o cluster (Destroy da MANAGEMENT já rodou), não há o que remover
+  # Tira a API do ar antes do DB/infra. Sem o cluster (Destroy da MANAGEMENT já rodou), não há o que remover
   k8s-delete:
     needs: gate
     runs-on: ubuntu-latest

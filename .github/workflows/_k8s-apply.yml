@@ -50,13 +50,9 @@ jobs:
         if: inputs.command == 'apply'
         env:
           EKS_CLUSTER_NAME: ${{ vars.EKS_CLUSTER_NAME }}
-          RDS_INSTANCE_IDENTIFIER: ${{ vars.RDS_INSTANCE_IDENTIFIER }}
-          RDS_DATABASE: ${{ vars.RDS_DATABASE }}
-          RDS_USERNAME: ${{ vars.RDS_USERNAME }}
-          RDS_PASSWORD: ${{ secrets.RDS_PASSWORD }}
         run: |
           missing=0
-          for name in EKS_CLUSTER_NAME RDS_INSTANCE_IDENTIFIER RDS_DATABASE RDS_USERNAME RDS_PASSWORD; do
+          for name in EKS_CLUSTER_NAME; do
             if [ -z "${!name}" ]; then
               echo "::error::$name não configurado (Settings → Secrets and variables → Actions)."
               missing=1
@@ -76,31 +72,23 @@ jobs:
         if: inputs.command == 'apply'
         run: aws eks update-kubeconfig --name ${{ vars.EKS_CLUSTER_NAME }} --region ${{ vars.AWS_REGION }}
 
-      # O RDS (DB/infra deste repo) é descoberto pelo identifier fixo
-      - name: Descobrir endpoint do RDS
+      # Banco deste serviço na instância RDS única da MANAGEMENT (ADR-030): a connection string vem do SSM, e o
+      # usuário dela é dono só deste banco. Este passo cria o kubernetes/k8s/.env, e os seguintes só acrescentam
+      # linhas. Senha e connection string mascaradas antes de ir para o .env, para nunca aparecerem no log
+      - name: Gerar kubernetes/k8s/.env com o banco do serviço (SSM)
         if: inputs.command == 'apply'
-        id: rds
-        env:
-          RDS_INSTANCE_IDENTIFIER: ${{ vars.RDS_INSTANCE_IDENTIFIER }}
         run: |
-          endpoint=$(aws rds describe-db-instances --db-instance-identifier "$RDS_INSTANCE_IDENTIFIER" --query 'DBInstances[0].Endpoint.Address' --output text 2>/dev/null || true)
-          if [ -z "$endpoint" ] || [ "$endpoint" = "None" ]; then
-            echo "::error::O RDS $RDS_INSTANCE_IDENTIFIER não existe ou ainda não tem endpoint. Rode o Bootstrap deste repo (cria o RDS em DB/infra) e aguarde a instância ficar disponível."
+          param="/techchallenge-oficina/rds/execution/connection-string"
+          cs=$(aws ssm get-parameter --name "$param" --with-decryption --query Parameter.Value --output text 2>/dev/null || true)
+          if [ -z "$cs" ] || [ "$cs" = "None" ]; then
+            echo "::error::Parâmetro $param não encontrado no SSM. Rode antes o Bootstrap do repo MANAGEMENT (cria a instância RDS, o banco e o usuário deste serviço)."
             exit 1
           fi
-          echo "endpoint=$endpoint" >> "$GITHUB_OUTPUT"
-
-      # Valores passados por env (não interpolados no script), para caracteres como $ e ` na senha não serem interpretados
-      - name: Gerar kubernetes/k8s/.env (secretGenerator do Kustomize)
-        if: inputs.command == 'apply'
-        shell: pwsh
-        env:
-          RDS_ENDPOINT: ${{ steps.rds.outputs.endpoint }}
-          RDS_DATABASE: ${{ vars.RDS_DATABASE }}
-          RDS_USERNAME: ${{ vars.RDS_USERNAME }}
-          RDS_PASSWORD: ${{ secrets.RDS_PASSWORD }}
-        run: |
-          "DatabaseSettings__ConnectionString=Host=$env:RDS_ENDPOINT;Port=5432;Database=$env:RDS_DATABASE;Username=$env:RDS_USERNAME;Password=$env:RDS_PASSWORD" | Set-Content kubernetes/k8s/.env
+          senha=${cs##*Password=}
+          senha=${senha%%;*}
+          echo "::add-mask::$senha"
+          echo "::add-mask::$cs"
+          printf 'DatabaseSettings__ConnectionString=%s\n' "$cs" > kubernetes/k8s/.env
 
       # Chave de acesso do usuário IAM do Execução e Produção: criada pelo SQS/infra do repo MANAGEMENT e guardada
       # no SSM Parameter Store. A mesma chave serve às filas SQS (política da MANAGEMENT) e à tabela DynamoDB do

@@ -1,9 +1,10 @@
 name: K8s Apply
 # Reaplica os manifests (kubernetes/k8s/) no EKS e, por padrão, reinicia a API.
 # Requer o ambiente de pé (Bootstrap da MANAGEMENT e deste repo) e a imagem no ECR. Útil depois de
-# recriar a chave do usuário IAM do Execução e Produção (SQS e DynamoDB) no repo MANAGEMENT. Para trocar
-# RDS_PASSWORD, ou se a MANAGEMENT recriar o próprio usuário IAM, rode o Bootstrap: a senha nova também
-# precisa ser aplicada no RDS, e a política da tabela DynamoDB, no usuário novo.
+# recriar, no repo MANAGEMENT, a chave do usuário IAM do Execução e Produção (SQS e DynamoDB) ou a senha
+# do banco deste serviço: a credencial do banco vem do SSM, publicada pelo Bootstrap da MANAGEMENT (ADR-030).
+# Se a MANAGEMENT recriar o próprio usuário IAM, rode o Bootstrap: a política da tabela DynamoDB precisa
+# ser aplicada no usuário novo.
 
 on:
   workflow_dispatch:

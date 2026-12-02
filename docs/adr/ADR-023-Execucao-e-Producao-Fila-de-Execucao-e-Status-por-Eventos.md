@@ -1,6 +1,6 @@
 # ADR-023: Execução e Produção, Fila de Execução e Status por Eventos
 
-**Status**: Aceita (fase 4). Tira do OS Service as rotas de diagnóstico, de início da execução e de finalização ([ADR-019](https://github.com/GuiToniello/tech-challenge-fase-4-OS-SERVICE-soat16-rm374658/blob/main/docs/adr/ADR-019-OS-Service-Microsservico-com-Banco-Proprio.md)) e amplia a [ADR-020](https://github.com/GuiToniello/tech-challenge-fase-4-MANAGEMENT-soat16-rm374658/blob/main/docs/adr/ADR-020-Eventos-com-SQS-e-Saga-Coreografada.md): quarta fila, regra de publicação reescrita (cada serviço publica só para quem consome os eventos dele) e os eventos `DiagnosticoIniciado` e `ExecucaoFinalizada`
+**Status**: Aceita (fase 4). Tira do OS Service as rotas de diagnóstico, de início da execução e de finalização ([ADR-019](https://github.com/GuiToniello/tech-challenge-fase-4-OS-SERVICE-soat16-rm374658/blob/main/docs/adr/ADR-019-OS-Service-Microsservico-com-Banco-Proprio.md)) e amplia a [ADR-020](https://github.com/GuiToniello/tech-challenge-fase-4-MANAGEMENT-soat16-rm374658/blob/main/docs/adr/ADR-020-Eventos-com-SQS-e-Saga-Coreografada.md): quarta fila, regra de publicação reescrita (cada serviço publica só para quem consome os eventos dele) e os eventos `DiagnosticoIniciado` e `ExecucaoFinalizada`. Atualizada pela [ADR-030](https://github.com/GuiToniello/tech-challenge-fase-4-MANAGEMENT-soat16-rm374658/blob/main/docs/adr/ADR-030-Instancia-RDS-Unica-com-Banco-por-Servico.md): o banco fica na instância RDS única do MANAGEMENT
 
 **Resumo**:
 A fila de produção da oficina, o início do diagnóstico e o início e o fim da execução saem do OS Service e viram o **Execução e Produção** (`execution-api`), um microsserviço com banco, namespace no Kubernetes e pipelines próprios. O status da OS continua sendo só do OS Service: o Execução e Produção guarda uma cópia dele, alimentada pelo `OrdemServicoStatusAlterado`, e avisa o OS Service pelos eventos `DiagnosticoIniciado` e `ExecucaoFinalizada`. A OS entra na fila de execução quando o OS Service a leva para `EmExecucao`, depois do `PagamentoAprovado` do Billing. Os serviços continuam conversando só por eventos no Amazon SQS (ADR-020).
@@ -23,7 +23,7 @@ A fila de produção da oficina, o início do diagnóstico e o início e o fim d
    - **Management** (repo MANAGEMENT): cadastros, estoque (debitado no pagamento aprovado), validação da OS, e-mail de mudança de status e a infraestrutura compartilhada (rede, EKS, API Gateway, NLB, Datadog e filas SQS).
    - As rotas `/em-diagnostico`, `/em-execucao` e `/finalizar` saíram do OS Service. O diagnóstico e a finalização passaram para cá e chegam ao OS Service por evento. A execução só começa pelo `PagamentoAprovado`, então toda OS passa pelo orçamento e pelo pagamento antes de ser executada. Assim, o trabalho do mecânico evolui e é publicado sem mexer no ciclo de vida da OS, e nenhuma regra fica nos dois serviços.
 
-2. **Banco próprio**: RDS PostgreSQL `techchallenge-oficina-execution-postgres` (banco `oficina_execution`), criado em `DB/infra`, nas subnets privadas da rede do MANAGEMENT. A única tabela é criada pelas migrations do serviço, no startup:
+2. **Banco próprio**: banco PostgreSQL `oficina_execution`, na instância RDS única `techchallenge-oficina-postgres`, criada pelo `DB/infra` do MANAGEMENT (ADR-030, veja a atualização no fim). O dono do banco é o usuário Postgres `execution`, sem acesso aos bancos dos outros serviços. A única tabela é criada pelas migrations do serviço, no startup:
 
    | Tabela | O que guarda | Colunas |
    |---|---|---|
@@ -31,7 +31,7 @@ A fila de produção da oficina, o início do diagnóstico e o início e o fim d
 
    Não há chaves estrangeiras para os cadastros, que ficam no banco da Management. A coluna de sistema `xmin` do PostgreSQL controla a concorrência (item 8).
 
-   > Desde a [ADR-025](ADR-025-Linha-do-Tempo-da-Producao-no-DynamoDB.md), uma linha do tempo da produção de cada OS (diagnóstico iniciado, entrada na fila, início e fim da execução) fica também numa tabela do Amazon DynamoDB, criada no mesmo `DB/infra`. Ela é complementar e descartável: o PostgreSQL continua sendo a fonte da verdade.
+   > Desde a [ADR-025](ADR-025-Linha-do-Tempo-da-Producao-no-DynamoDB.md), uma linha do tempo da produção de cada OS (diagnóstico iniciado, entrada na fila, início e fim da execução) fica também numa tabela do Amazon DynamoDB, criada no `DB/infra` deste repositório. Ela é complementar e descartável: o PostgreSQL continua sendo a fonte da verdade.
 
 3. **Status da OS como espelho, alimentado por eventos**:
    - O status do item só muda pelo `OrdemServicoStatusAlterado` do OS Service, nunca pelas rotas daqui. As rotas gravam datas e publicam eventos; o OS Service muda o status ao consumi-los e publica o `OrdemServicoStatusAlterado`, que atualiza a cópia (consistência eventual).
@@ -75,7 +75,7 @@ A fila de produção da oficina, o início do diagnóstico e o início e o fim d
     - namespace `execution` no mesmo EKS, com o Deployment `execution-api` (Service `NodePort` 30083, atrás da rota `/execution` do API Gateway) e um HPA;
     - imagem `techchallenge-oficina-execution` no ECR (repositório criado manualmente);
     - workflows Bootstrap, Deploy, Destroy e K8s Apply ([.github/workflows/README.md](../../.github/workflows/README.md));
-    - a rede, o EKS, o API Gateway, o Datadog e as filas SQS continuam no MANAGEMENT;
+    - a rede, o EKS, o API Gateway, o Datadog e as filas SQS continuam no MANAGEMENT (e, desde a ADR-030, também a instância RDS);
     - **HPA de 1 a 2 pods nas quatro APIs:** 4 APIs × 2 + 10 pods de sistema = 18, dentro dos 22 pods que cabem nos 2 nós `t3.small` (ADR-016). Com 3 por API, seriam 22 já em regime, sem folga para o rollout;
     - Bootstrap do OS-SERVICE antes do deste: o OS Service precisa consumir os eventos novos antes de este serviço publicá-los.
 
@@ -91,7 +91,7 @@ A fila de produção da oficina, o início do diagnóstico e o início e o fim d
 - ⚠ **Conflito de concorrência responde 500**, e não 409 (item 8).
 - ⚠ **Os registros de OS excluídas ficam no banco** (*tombstones*), sem limpeza.
 - ⚠ **Ordem entre os repositórios**: um OS Service que ainda não consome os eventos novos os ignoraria e apagaria da fila, e a OS não mudaria de status. Por isso, o Bootstrap do OS-SERVICE vem antes do deste.
-- ⚠ **Mais peças para operar**: outro RDS (cobrado por hora), outro repositório ECR, outro conjunto de pipelines e secrets, e a ordem entre os repositórios (Destroy deste antes do MANAGEMENT).
+- ⚠ **Mais peças para operar**: outro repositório ECR, outro conjunto de pipelines e secrets, e a ordem entre os repositórios (Destroy deste antes do MANAGEMENT).
 - ⚠ **Cluster mais apertado**: no máximo 2 pods por API.
 - ⚠ **Monitores de Kubernetes do Datadog** (CPU, memória, restarts e réplicas) continuam restritos ao namespace `oficina`; este serviço aparece no APM, nos logs, no `http_check` e no synthetic ([observabilidade.md](../observabilidade.md)).
 
@@ -115,4 +115,12 @@ A fila de produção da oficina, o início do diagnóstico e o início e o fim d
 - *transactional outbox*;
 - resposta 409 no conflito de concorrência.
 
-**Relacionados**: [ADR-025](ADR-025-Linha-do-Tempo-da-Producao-no-DynamoDB.md) (este repo), [ADR-019](https://github.com/GuiToniello/tech-challenge-fase-4-OS-SERVICE-soat16-rm374658/blob/main/docs/adr/ADR-019-OS-Service-Microsservico-com-Banco-Proprio.md) (repo OS-SERVICE), [ADR-021](https://github.com/GuiToniello/tech-challenge-fase-4-BILLING-soat16-rm374658/blob/main/docs/adr/ADR-021-Billing-Service-Orcamento-e-Pagamentos-com-Banco-Proprio.md) (repo BILLING), [ADR-012](https://github.com/GuiToniello/tech-challenge-fase-4-MANAGEMENT-soat16-rm374658/blob/main/docs/adr/ADR-012-Controle-de-Estoque-de-Insumos.md), [ADR-014](https://github.com/GuiToniello/tech-challenge-fase-4-MANAGEMENT-soat16-rm374658/blob/main/docs/adr/ADR-014-Observabilidade-com-Datadog.md), [ADR-016](https://github.com/GuiToniello/tech-challenge-fase-4-MANAGEMENT-soat16-rm374658/blob/main/docs/adr/ADR-016-Escalabilidade-com-HPA.md), [ADR-020](https://github.com/GuiToniello/tech-challenge-fase-4-MANAGEMENT-soat16-rm374658/blob/main/docs/adr/ADR-020-Eventos-com-SQS-e-Saga-Coreografada.md) e [RFC-004](https://github.com/GuiToniello/tech-challenge-fase-4-MANAGEMENT-soat16-rm374658/blob/main/docs/rfc/RFC-004-Comunicacao-entre-Microsservicos.md), no repo MANAGEMENT.
+**Atualização (ADR-030)**: o free plan da AWS recusou a 3ª instância RDS (`InstanceQuotaExceeded`, justamente no Bootstrap deste repositório), e os quatro serviços passaram a usar uma instância só, a `techchallenge-oficina-postgres`, criada pelo `DB/infra` do repositório MANAGEMENT. O isolamento do banco continua:
+- o banco `oficina_execution` é só deste serviço e tem como dono o usuário Postgres `execution`, sem permissão em nenhum outro banco: o acesso de `PUBLIC` é revogado, e os outros usuários recebem `permission denied for database`;
+- a senha é gerada pelo Terraform do MANAGEMENT e chega a este serviço só pelo parâmetro `/techchallenge-oficina/rds/execution/connection-string` (SSM), que só o pipeline deste repositório lê;
+- as migrations continuam no startup e criam as tabelas só neste banco;
+- a comunicação com os outros serviços continua só por eventos SQS.
+
+Este repositório não cria mais RDS nem security group: o `DB/infra` cria só a tabela DynamoDB e a política IAM. O Destroy daqui não apaga mais o banco; ele fica na instância até o Destroy do MANAGEMENT.
+
+**Relacionados**: [ADR-025](ADR-025-Linha-do-Tempo-da-Producao-no-DynamoDB.md) (este repo), [ADR-019](https://github.com/GuiToniello/tech-challenge-fase-4-OS-SERVICE-soat16-rm374658/blob/main/docs/adr/ADR-019-OS-Service-Microsservico-com-Banco-Proprio.md) (repo OS-SERVICE), [ADR-021](https://github.com/GuiToniello/tech-challenge-fase-4-BILLING-soat16-rm374658/blob/main/docs/adr/ADR-021-Billing-Service-Orcamento-e-Pagamentos-com-Banco-Proprio.md) (repo BILLING), [ADR-012](https://github.com/GuiToniello/tech-challenge-fase-4-MANAGEMENT-soat16-rm374658/blob/main/docs/adr/ADR-012-Controle-de-Estoque-de-Insumos.md), [ADR-014](https://github.com/GuiToniello/tech-challenge-fase-4-MANAGEMENT-soat16-rm374658/blob/main/docs/adr/ADR-014-Observabilidade-com-Datadog.md), [ADR-016](https://github.com/GuiToniello/tech-challenge-fase-4-MANAGEMENT-soat16-rm374658/blob/main/docs/adr/ADR-016-Escalabilidade-com-HPA.md), [ADR-020](https://github.com/GuiToniello/tech-challenge-fase-4-MANAGEMENT-soat16-rm374658/blob/main/docs/adr/ADR-020-Eventos-com-SQS-e-Saga-Coreografada.md), [ADR-030](https://github.com/GuiToniello/tech-challenge-fase-4-MANAGEMENT-soat16-rm374658/blob/main/docs/adr/ADR-030-Instancia-RDS-Unica-com-Banco-por-Servico.md) e [RFC-004](https://github.com/GuiToniello/tech-challenge-fase-4-MANAGEMENT-soat16-rm374658/blob/main/docs/rfc/RFC-004-Comunicacao-entre-Microsservicos.md), no repo MANAGEMENT.
