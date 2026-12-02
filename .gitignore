@@ -56,6 +56,9 @@ CodeCoverage/
 TestResult.xml
 nunit-*.xml
 
+# Reqnroll (BDD): código gerado no build, ao lado de cada .feature
+*.feature.cs
+
 # App (.NET)
 server/coveragereport
 server/TestResults
