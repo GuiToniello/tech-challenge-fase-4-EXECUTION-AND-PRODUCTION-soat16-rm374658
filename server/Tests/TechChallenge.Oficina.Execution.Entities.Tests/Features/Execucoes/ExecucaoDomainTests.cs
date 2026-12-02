@@ -365,6 +365,21 @@ public sealed class ExecucaoDomainTests
         Assert.Equal(EtapaExecucao.ForaDaProducao, execucao.Etapa);
     }
 
+    // A versao e o xmin do PostgreSQL, preenchido pelo banco a cada gravacao: nenhuma acao do dominio a altera
+    [Fact]
+    public void Versao_NaoDeveSerAlteradaPeloDominio()
+    {
+        var execucao = CriarValidada();
+
+        execucao.IniciarDiagnostico(Inicio.AddMinutes(1));
+        execucao.AtualizarStatus(StatusOrdemServico.EmExecucao, Inicio.AddMinutes(2));
+        execucao.IniciarExecucao(Inicio.AddMinutes(3));
+        execucao.Finalizar(Inicio.AddMinutes(30));
+        execucao.Remover(Inicio.AddMinutes(40));
+
+        Assert.Equal(0u, execucao.Versao);
+    }
+
     [Fact]
     public void IniciarDiagnostico_DeveRegistrarDataSemMudarStatus_NaPrimeiraVez()
     {
