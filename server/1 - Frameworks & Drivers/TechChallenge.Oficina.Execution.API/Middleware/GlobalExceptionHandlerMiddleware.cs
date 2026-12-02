@@ -68,6 +68,6 @@ public sealed class GlobalExceptionHandlerMiddleware
             message = "Ocorreu um erro interno. Tente novamente mais tarde."
         });
 
-        await context.Response.WriteAsync(resposta);
+        await context.Response.WriteAsync(resposta, context.RequestAborted);
     }
 }
