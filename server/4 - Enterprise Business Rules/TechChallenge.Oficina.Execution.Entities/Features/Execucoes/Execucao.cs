@@ -40,8 +40,9 @@ public sealed class Execucao
     // Exclusao da OS no OS Service: o registro fica (tombstone) para que um evento atrasado nao recoloque a OS na fila
     public DateTime? RemovidaEm { get; private set; }
 
-    // Versao da linha (xmin do PostgreSQL), controlada pelo banco: concorrencia otimista entre o consumidor da fila e as acoes HTTP
-    public uint Versao { get; private set; }
+    // Versao da linha (xmin do PostgreSQL), controlada pelo banco: concorrencia otimista entre o consumidor da fila e as acoes HTTP.
+    // Sem setter: o EF Core grava o valor direto no campo da propriedade e o dominio nunca altera a versao.
+    public uint Versao { get; }
 
     public EtapaExecucao Etapa => ObterEtapa();
 

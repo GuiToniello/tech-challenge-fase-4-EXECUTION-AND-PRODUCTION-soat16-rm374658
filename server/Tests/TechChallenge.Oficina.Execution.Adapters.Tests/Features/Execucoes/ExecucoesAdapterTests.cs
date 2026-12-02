@@ -112,8 +112,8 @@ public sealed class ExecucoesAdapterTests
     [Fact]
     public void CriaErro_DeveMapearCadaTipoDeExcecao()
     {
-        Assert.IsType<BadRequest<Dictionary<string, string?>>>(_adapter.CriaErro(new DomainException("regra")));
-        Assert.IsType<NotFound<Dictionary<string, string?>>>(_adapter.CriaErro(new KeyNotFoundException("nao encontrado")));
-        Assert.IsType<ProblemHttpResult>(_adapter.CriaErro(new TimeoutException("tempo esgotado")));
+        Assert.IsType<BadRequest<Dictionary<string, string?>>>(ExecucoesAdapter.CriaErro(new DomainException("regra")));
+        Assert.IsType<NotFound<Dictionary<string, string?>>>(ExecucoesAdapter.CriaErro(new KeyNotFoundException("nao encontrado")));
+        Assert.IsType<ProblemHttpResult>(ExecucoesAdapter.CriaErro(new TimeoutException("tempo esgotado")));
     }
 }

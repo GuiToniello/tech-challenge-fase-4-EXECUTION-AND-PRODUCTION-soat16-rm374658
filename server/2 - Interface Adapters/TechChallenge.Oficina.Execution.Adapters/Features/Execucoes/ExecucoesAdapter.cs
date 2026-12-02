@@ -37,7 +37,7 @@ namespace TechChallenge.Oficina.Execution.Adapters.Features.Execucoes
             return CriaErro(result.Error!);
         }
 
-        public object CriaErro(Exception ex)
+        public static object CriaErro(Exception ex)
         {
             if (ex is DomainException)
             {
