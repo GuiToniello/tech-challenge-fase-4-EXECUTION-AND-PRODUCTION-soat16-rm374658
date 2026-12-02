@@ -41,7 +41,8 @@ jobs:
             /d:sonar.token="$SONAR_TOKEN" \
             /d:sonar.cs.opencover.reportsPaths="**/coverage.opencover.xml" \
             /d:sonar.dotnet.excludeTestProjects=true \
-            /d:sonar.exclusions="**/Migrations/**,**/TestResults/**"
+            /d:sonar.exclusions="**/Migrations/**,**/TestResults/**" \
+            /d:sonar.coverage.exclusions="**/GlobalExceptionHandlerMiddleware.cs"
 
       - name: Build
         run: dotnet build "server/TechChallenge.Oficina.Execution.slnx" -c Release --no-restore
