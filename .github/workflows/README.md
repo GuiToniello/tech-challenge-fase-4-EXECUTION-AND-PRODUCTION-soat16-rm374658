@@ -126,3 +126,5 @@ Não há secret para o banco, o SQS, o DynamoDB nem o Datadog: a connection stri
 - `validate-k8s / kubectl`
 
 Os callers passam os secrets aos workflows reutilizáveis com `secrets: inherit` (o `_build-test.yml` usa só o `SONAR_TOKEN`), e todos os workflows declaram `permissions: contents: read`.
+
+**Actions de terceiros fixadas pelo SHA:** `aws-actions/*`, `azure/setup-kubectl`, `hashicorp/setup-terraform` e `dorny/paths-filter` são referenciadas pelo SHA completo do commit, com a versão num comentário (`@<sha> # v6.3.2`), como pede a regra `githubactions:S7637` do SonarQube Cloud. Uma tag como `v6` pode ser movida para outro código, que rodaria com as credenciais da AWS. As `actions/*`, da própria GitHub, ficam pela tag. Para atualizar, troque o SHA e o comentário pelos da versão nova: `git ls-remote --tags https://github.com/<dono>/<action>` mostra o commit de cada tag (numa tag anotada, a linha terminada em `^{}`).

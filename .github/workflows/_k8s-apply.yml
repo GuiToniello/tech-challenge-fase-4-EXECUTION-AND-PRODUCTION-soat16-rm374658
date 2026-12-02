@@ -37,7 +37,7 @@ jobs:
         with:
           ref: ${{ inputs.command == 'apply' && 'refs/heads/main' || '' }}
 
-      - uses: azure/setup-kubectl@v5
+      - uses: azure/setup-kubectl@bda439f5f36b99b262ebdcd3613869bddb064c8e # v5.2.0
 
       # Validação offline: o secretGenerator exige kubernetes/k8s/.env, então usa o template com placeholders
       - name: Kustomize build (offline)
@@ -60,7 +60,7 @@ jobs:
           done
           exit $missing
 
-      - uses: aws-actions/configure-aws-credentials@v6
+      - uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
         if: inputs.command == 'apply'
         with:
           aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
